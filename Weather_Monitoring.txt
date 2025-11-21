@@ -1,0 +1,84 @@
+/* Weather monitoring system with NodeMCU (ESP8266)
+ */
+
+#define BLYNK_TEMPLATE_ID "TMPL31Xg8itLK"
+#define BLYNK_TEMPLATE_NAME "IoT based Whether monitoring system "
+#define BLYNK_AUTH_TOKEN "dhdHNYXZBgyMEgvwo6YPIt5kCDe-nITF"
+
+#define BLYNK_PRINT Serial
+#include <ESP8266WiFi.h>
+#include <BlynkSimpleEsp8266.h>
+#include <DHT.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+DHT dht(D3, DHT11); // (pin, type)
+BlynkTimer timer;
+
+// WiFi credentials
+char ssid[] = "Harshal";
+char pass[] = "ToBeAMan123";
+
+void weather() {
+  float h = dht.readHumidity();
+  float t = dht.readTemperature();
+  int r = analogRead(A0);
+  bool l = digitalRead(D4);
+
+  r = map(r, 0, 1023, 100, 0);
+
+  if (isnan(h) || isnan(t)) {
+    Serial.println("Failed to read from DHT sensor!");
+    return;
+  }
+
+  // Send data to Blynk
+  Blynk.virtualWrite(V0, t);  // Temperature
+  Blynk.virtualWrite(V1, h);  // Humidity
+  Blynk.virtualWrite(V2, r);  // Rainfall
+
+  // LED indicator
+  WidgetLED led1(V3);
+  if (l == 0) {
+    led1.on();
+    lcd.setCursor(9, 1);
+    lcd.print("L :High ");
+  } else {
+    led1.off();
+    lcd.setCursor(9, 1);
+    lcd.print("L :Low  ");
+  }
+
+  // Display on LCD
+  lcd.setCursor(0, 0);
+  lcd.print("T :");
+  lcd.print(t);
+  lcd.print("C ");
+
+  lcd.setCursor(0, 1);
+  lcd.print("H :");
+  lcd.print(h);
+  lcd.print("% ");
+
+  lcd.setCursor(9, 0);
+  lcd.print("R :");
+  lcd.print(r);
+  lcd.print("% ");
+}
+
+void setup() {
+  Serial.begin(9600);
+  lcd.backlight();
+  pinMode(D4, INPUT);
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+  dht.begin();
+
+  // Call weather() every 10 seconds
+  timer.setInterval(10000L, weather);
+}
+
+void loop() {
+  Blynk.run();
+  timer.run();
+}
